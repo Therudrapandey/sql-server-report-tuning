@@ -1,0 +1,41 @@
+name: SQL Server benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start a temporary SQL Server 2022 Developer Edition
+        run: |
+          SA_PASSWORD="Tmp1_$(openssl rand -hex 16)"
+          echo "::add-mask::$SA_PASSWORD"
+          echo "SA_PASSWORD=$SA_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name sql -e ACCEPT_EULA=Y -e MSSQL_PID=Developer \
+            -e MSSQL_SA_PASSWORD="$SA_PASSWORD" -v "$PWD:/demo:ro" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 60); do
+            docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$SA_PASSWORD" -Q "SELECT 1" >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          docker logs sql | tail -50; exit 1
+      - name: Run the four scripts in order
+        run: |
+          set -o pipefail
+          for f in 01_setup 02_before 03_after 04_compare; do
+            echo "== $f"
+            docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -b -I -W -s '|' -S localhost -U sa -P "$SA_PASSWORD" \
+              -i "/demo/$f.sql" | tee "$f.txt"
+          done
+      - name: Show results
+        run: |
+          {
+            echo '## Results'; echo '```'; cat 04_compare.txt
+            echo "CPU: $(nproc) cores, RAM: $(free -g | awk '/Mem/{print $2}') GB"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
