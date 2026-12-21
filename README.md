@@ -31,12 +31,18 @@ To repeat the test, start again from step 1 so the slow report runs without the 
 
 ## Results
 
-Average of five warm runs. Add your own numbers from `04_compare.sql`.
+Average of five warm runs per scenario.
 
-| Scenario | Before (ms) | After (ms) |
-|---|---|---|
-| All statuses, page 1 | | |
-| All statuses, page 2000 | | |
-| Pending only, page 1 | | |
+| Scenario | Before (ms) | After (ms) | Speedup |
+|---|---|---|---|
+| All statuses, page 1 | 1,164 | 17 | 68x |
+| All statuses, page 2000 | 1,239 | 26 | 48x |
+| Pending only, page 1 | 361 | 25 | 14x |
 
-Tested on: _SQL Server version, CPU, RAM_
+Both versions returned identical rows in the two cases checked by `04_compare.sql`
+(100 rows, 0 differences).
+
+Measured on SQL Server 2022 Developer Edition on a GitHub-hosted runner:
+[see the run](https://github.com/Therudrapandey/sql-server-report-tuning/actions/runs/50756629844).
+Timings vary between machines and runs. To repeat it, fork the repository and run
+the **SQL Server benchmark** workflow from the Actions tab.
